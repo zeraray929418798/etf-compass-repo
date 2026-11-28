@@ -1,0 +1,133 @@
+name: Update ETF data and deploy
+
+on:
+  schedule:
+    # 5:05 PM US Eastern, one hour after the 4:00 PM close.
+    - cron: "5 21 * * 1-5"   # 17:05 EDT
+    - cron: "5 22 * * 1-5"   # 17:05 EST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - name: Check US Eastern time
+        id: decide
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Manual run: bypass time gate."
+            exit 0
+          fi
+          HOUR=$(TZ=America/New_York date +%H)
+          echo "US Eastern hour: $HOUR"
+          if [ "$HOUR" = "17" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "5 PM ET window: proceed."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Not 5 PM ET: skip this candidate."
+          fi
+
+  update-and-deploy:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Refresh market data
+        id: refresh
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          if ! python scripts/update_data.py 2>&1 | tee /tmp/update.log; then
+            echo "::warning::Auto-anchor refresh failed; retrying with cached anchors."
+            if ! python scripts/update_data.py --no-auto-anchors 2>&1 | tee /tmp/update.log; then
+              echo "::warning::$(tail -n 12 /tmp/update.log | tr '\n' ' ')"
+              exit 1
+            fi
+          fi
+
+      - name: Restore last built site if refresh failed
+        if: steps.refresh.outcome == 'failure'
+        run: |
+          git checkout -- site
+          echo "::warning::Market data refresh failed; deploying the last committed site."
+
+      - name: Persist monthly snapshots
+        if: steps.refresh.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -e
+          MONTH=$(date -u +%Y-%m)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for TICKER in VFLO IFLO COWZ SCHD QQQ SOXX XLP LVHI SPY; do
+            mkdir -p "data/snapshots/${TICKER}"
+            SNAP="data/snapshots/${TICKER}/${MONTH}.json"
+            if [ ! -f "$SNAP" ]; then
+              cp "site/data/${TICKER,,}.json" "$SNAP"
+              echo "Created $SNAP"
+            fi
+            git add "data/snapshots/${TICKER}/${MONTH}.json"
+          done
+          if git diff --cached --quiet; then
+            echo "No snapshot changes."
+          else
+            git commit -m "chore: monthly ETF snapshots ${MONTH}"
+            git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Write deployment summary
+        run: |
+          DATA_DATE=$(python -c "import json; print(json.load(open('site/data/hub.json'))['as_of'])")
+          echo "### Nine-ETF dashboard deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- URL: ${{ steps.deployment.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Data as of: ${DATA_DATE}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.refresh.outcome }}" = "failure" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "> Warning: market data refresh failed; deployed the last committed site." >> "$GITHUB_STEP_SUMMARY"
+          fi
