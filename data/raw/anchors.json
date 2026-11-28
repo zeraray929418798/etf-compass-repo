@@ -1,0 +1,62 @@
+{
+  "VFLO": {
+    "pe": 14.42,
+    "forward_pe": 9.96,
+    "lt_growth": 16.0,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "IFLO": {
+    "pe": 14.25,
+    "forward_pe": 10.72,
+    "lt_growth": 11.35,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "COWZ": {
+    "pe": 14.75,
+    "forward_pe": 11.95,
+    "lt_growth": 11.55,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "SCHD": {
+    "pe": 18.31,
+    "forward_pe": 14.75,
+    "lt_growth": 8.3,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "QQQ": {
+    "pe": 25.11,
+    "forward_pe": 18.86,
+    "lt_growth": 24.36,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "SOXX": {
+    "pe": 23.59,
+    "forward_pe": 13.71,
+    "lt_growth": 10.48,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "XLP": {
+    "pe": 25.52,
+    "forward_pe": 21.41,
+    "lt_growth": 7.36,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  },
+  "LVHI": {
+    "pe": 13.83,
+    "as_of": "2026-11-27"
+  },
+  "SPY": {
+    "pe": 22.29,
+    "forward_pe": 17.93,
+    "lt_growth": 17.75,
+    "as_of": "2026-11-27",
+    "lt_growth_as_of": "2026-11-18"
+  }
+}
