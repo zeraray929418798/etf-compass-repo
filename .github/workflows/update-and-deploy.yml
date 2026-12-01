@@ -2,9 +2,8 @@ name: Update ETF data and deploy
 
 on:
   schedule:
-    # 5:05 PM US Eastern, one hour after the 4:00 PM close.
-    - cron: "5 21 * * 1-5"   # 17:05 EDT
-    - cron: "5 22 * * 1-5"   # 17:05 EST
+    # 12:00 Beijing = 04:00 UTC, every day.
+    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -17,33 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  gate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      run: ${{ steps.decide.outputs.run }}
-    steps:
-      - name: Check US Eastern time
-        id: decide
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "Manual run: bypass time gate."
-            exit 0
-          fi
-          HOUR=$(TZ=America/New_York date +%H)
-          echo "US Eastern hour: $HOUR"
-          if [ "$HOUR" = "17" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "5 PM ET window: proceed."
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "Not 5 PM ET: skip this candidate."
-          fi
-
   update-and-deploy:
-    needs: gate
-    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
